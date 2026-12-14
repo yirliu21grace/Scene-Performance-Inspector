@@ -1,22 +1,71 @@
-# Material Optimization Advisor — active texture memory update
+# Environment Profiler Tool
 
-Ref. Memory now estimates the biased full-mip GPU footprint of textures with bindings in the current compiled material permutation. Uses current r.MaterialQualityLevel and editor RHI feature level, GetUsedTexturesAndIndices, and valid nonnegative binding indices. Current-platform resource and game-thread shader map availability are required; global IsComplete is not a gate. Quality-independent compiled resources are accepted when the quality-specific resource is absent. Inactive parameters, parent references and all-quality dependency unions are never used as fallback.
+**An Unreal Engine editor plugin for environment performance analysis and artist-facing optimization.**
 
-Memory uses UTexture::CalcTextureMemorySizeEnum(TMC_AllMipsBiased), after UpdateCachedLODBias, not UObject resource size. Effective 2D/cube dimensions use platform texture size shifted by the combined cached LOD bias. Other types have unavailable dimensions rather than guessed source dimensions. Save modified texture settings and finish shader/texture building before rescanning. Shared active textures count once per material and once globally. Disabling a layer removes a texture only if it disappears from the remaining compiled bindings; dynamic branches may retain bindings. Reducing sample instructions alone need not remove a texture.
+Developed as part of my MFA thesis in Game Development at SCAD, the tool bridges the gap between technical rendering data and practical optimization decisions for environment artists.
 
-This is an effective full-mip estimate, not current streaming residency or exclusive material VRAM. Undefined texture bindings, pending shaders, failed sizes and virtual-texture pools yield Pending / N/A, rather than guessed reference totals. Memory warnings are withheld for incomplete estimates. Global totals are labeled partial when unresolved. MOA_MEMORY records source quality, feature level, texture count and completeness in Output Log.
+The current implementation, originally named **Material Optimization Advisor**, focuses on material-related rendering costs and their impact within a scene.
 
-Existing weighted priority, combined material rows, compact results UI, shader/sample statistics, layer-sharing evidence and single-pass Scene Cost are retained. Memory thresholds now evaluate only complete active estimates. HDR/cube handling remains conservative. No Complexity column or long inline diagnostic paragraphs. Detailed logs remain available.
+**Engine:** Unreal Engine 5.8 · **Language:** C++ · **Type:** Editor Plugin
 
-Original Scene Cost sampling remains 3 warm-up plus 9 sample ticks per state and does not affect Priority. Existing camera-rectangle/picking visibility limitations remain unresolved; this memory change does not promise final-render occlusion correctness.
+## Overview
 
-Close UE, fully replace the plugin folder and rebuild the editor target with matching Windows/UE tools. Source-only archive. RenderCore dependency added for material resources. Source/data-path guards, delimiter and ZIP checks passed. Full Unreal compilation, binding resolution and before/after memory behavior have not been validated in UE here.
+Identifying an expensive material is only one part of environment optimization. Artists also need to understand where a material is used, how it contributes to scene cost, and whether optimizing it could compromise the intended visual result.
 
-## Artist context correction
-Apply to Selection now reports an empty actor selection, logs each written actor context (MOA_CONTEXT), marks changes dirty for level saving and supports an undo transaction. It still applies to the selected Actor(s), not globally to a texture or material asset.
-When material rows merge, the highest visual importance is retained: Hero > Focal > Standard > Background. Exposure summarizes the most frequent category present and the expanded view shows concise counts for all actual actor contexts. Shared Standard usages cannot overwrite Hero in the material row.
-Any Hero actor using that shared material protects the merged material from aggressive optimization: final Priority is scaled by 0.35 and capped at 124 (LOW), after all issue bonuses. No-finding summaries stay neutral. Budget/sample findings and their severity are retained. This protects all shared-material changes affecting the Hero use; it does not tag other actors Hero. Exact Hero helper was compiled and tested independently; full Unreal build and in-editor Apply behavior remain unverified.
+The tool consolidates material statistics, scene usage, estimated texture memory, and artist-defined context into an editor-based analysis workflow. It helps artists identify optimization candidates, assess their relative priority, and compare performance before and after making changes.
 
-Linker fix for Mission(1).log: removed the call to UTexture::Blueprint_GetBuiltTextureSize, the sole LNK2019 symbol in the supplied log. Active texture bindings, mip-aware memory, Hero protection and Apply behavior are unchanged. Rebuild still required; no full UE link validation is available here.
+## Core Features
 
-Mission(2).log correction: all MOA_MEMORY entries failed the combined pre-query gate, so no texture query had run. Logs did not distinguish its component checks. Replaced deprecated feature-level resource/texture queries with the UE 5.8 shader-platform overloads, removed global Material->IsComplete() gating, and accept the current or quality-independent resource only when a game-thread shader map exists. No default-material/parameter-reference fallback. Diagnostics now separately report resource, shader map, candidate count, binding arrays, undefined indices and size/VT failures. This targets the observed pre-query failure; resolution on the user's project remains unverified until a UE run.
+| Feature | Description |
+| --- | --- |
+| Material Analysis | Inspects shader instruction counts, texture samples, active texture bindings, and material usage. |
+| Scene Context | Groups shared material usage across actors and retains information about the visual importance of those actors. |
+| Texture Memory Estimation | Estimates the effective full-mip memory footprint of textures used by the current compiled material permutation, accounting for LOD bias and shared textures. |
+| Optimization Priority | Combines material findings and artist-defined context into a weighted priority score rather than ranking every expensive material equally. |
+| Artist Context | Supports Hero, Focal, Standard, and Background importance levels to preserve visual intent when evaluating optimization candidates. |
+| Scene Cost Comparison | Samples scene cost for before-and-after evaluation independently of the priority score. |
+| Optimization Workflow | Presents consolidated findings in the editor to help artists identify, investigate, and reassess materials. |
+
+## Workflow
+
+1. **Define context** — Assign visual importance to selected actors where appropriate.
+2. **Analyze** — Scan scene materials and collect available rendering and texture statistics.
+3. **Investigate** — Review material usage, findings, and optimization priorities.
+4. **Optimize** — Adjust relevant material or texture settings while preserving visual quality.
+5. **Validate** — Reanalyze the scene and compare measured scene cost against the baseline.
+
+## Technical Approach
+
+The plugin separates three types of information:
+
+- **Material metrics:** Shader instruction counts, texture sampling, and estimated active texture memory.
+- **Scene context:** Material sharing, actor importance, and available scene usage information.
+- **Performance validation:** Comparative scene-cost sampling, kept separate from the heuristic priority score.
+
+Texture memory is estimated from active bindings in the current compiled material permutation, using the current material quality and shader platform. Shared textures are deduplicated, and mip bias is taken into account. Missing or unresolved data is reported as pending or unavailable rather than replaced with speculative values.
+
+When actors share a material, the highest visual importance is preserved in the combined row. Hero usage therefore reduces the optimization priority of that shared material, while its underlying performance findings remain visible.
+
+## Installation
+
+1. Close Unreal Engine.
+2. Place the plugin folder in your project's `Plugins/` directory.
+3. Regenerate project files if required and build the editor target using a compatible Unreal Engine 5.8 C++ toolchain.
+4. Open the project and enable the plugin if it is not already enabled.
+
+The current distribution is source-based. A matching Unreal Engine installation and C++ development environment are required.
+
+## Scope and Limitations
+
+- The tool focuses on environment-related material optimization; it is not a replacement for Unreal Insights, GPU profiling, or platform-specific performance analysis.
+- The priority score is a decision-support heuristic, not a measurement of actual GPU cost.
+- Texture memory represents an effective full-mip estimate, not current streaming residency or exclusive VRAM usage.
+- Scene visibility analysis has camera-rectangle and picking limitations and does not guarantee accurate final-render occlusion.
+- Scene cost is comparative and should be evaluated under controlled test conditions.
+- Some recent fixes remain pending full Unreal Engine compilation and in-editor verification.
+
+## Project Status
+
+**In development.** The project is evolving from a material optimization advisor toward a broader, scene-focused environment profiling workflow.
+
+Developed by **Grace (Yiran) Liu**.
