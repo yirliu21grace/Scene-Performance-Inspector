@@ -1,0 +1,19 @@
+{
+  "FileVersion": 3,
+  "Version": 331,
+  "VersionName": "3.3.1 UI Flicker Fix",
+  "FriendlyName": "Material Optimization Advisor",
+  "Description": "Context-aware material optimization decision-support tool for Unreal Engine 5.6 with scene GPU-impact measurement and UE material statistics.",
+  "Category": "Editor",
+  "CreatedBy": "Grace Liu",
+  "CanContainContent": false,
+  "IsBetaVersion": true,
+  "Installed": false,
+  "Modules": [
+    {
+      "Name": "MaterialOptimizationAdvisor",
+      "Type": "Editor",
+      "LoadingPhase": "Default"
+    }
+  ]
+}
