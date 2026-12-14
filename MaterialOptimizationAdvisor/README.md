@@ -64,8 +64,5 @@ The current distribution is source-based. A matching Unreal Engine installation 
 - Scene cost is comparative and should be evaluated under controlled test conditions.
 - Some recent fixes remain pending full Unreal Engine compilation and in-editor verification.
 
-## Project Status
-
-**In development.** The project is evolving from a material optimization advisor toward a broader, scene-focused environment profiling workflow.
 
 Developed by **Grace (Yiran) Liu**.
